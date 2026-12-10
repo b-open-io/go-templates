@@ -43,21 +43,29 @@ func Decode(scr *script.Script) *Bsv21 {
 		bsv21 := &Bsv21{
 			Insc: insc,
 		}
-		if op, ok := data["op"]; ok {
-			bsv21.Op = strings.ToLower(op.(string))
+		if op, ok := data["op"].(string); ok {
+			bsv21.Op = strings.ToLower(op)
 		} else {
 			return nil
 		}
 
 		if amt, ok := data["amt"]; ok {
-			if bsv21.Amt, err = strconv.ParseUint(amt.(string), 10, 64); err != nil {
+			amtStr, ok := amt.(string)
+			if !ok {
+				return nil
+			}
+			if bsv21.Amt, err = strconv.ParseUint(amtStr, 10, 64); err != nil {
 				return nil
 			}
 		}
 
 		if dec, ok := data["dec"]; ok {
+			decStr, ok := dec.(string)
+			if !ok {
+				return nil
+			}
 			var val uint64
-			if val, err = strconv.ParseUint(dec.(string), 10, 8); err != nil || val > 18 {
+			if val, err = strconv.ParseUint(decStr, 10, 8); err != nil || val > 18 {
 				return nil
 			}
 			decimals := uint8(val)
@@ -67,22 +75,28 @@ func Decode(scr *script.Script) *Bsv21 {
 		switch bsv21.Op {
 		case string(OpMint):
 			if sym, ok := data["sym"]; ok {
-				s := sym.(string)
+				s, ok := sym.(string)
+				if !ok {
+					return nil
+				}
 				bsv21.Symbol = &s
 			}
 			if icon, ok := data["icon"]; ok {
-				i := icon.(string)
+				i, ok := icon.(string)
+				if !ok {
+					return nil
+				}
 				bsv21.Icon = &i
 			}
 		case string(OpTransfer), string(OpBurn):
-			if id, ok := data["id"]; !ok {
+			if id, ok := data["id"].(string); !ok {
 				return nil
 			} else {
 				// Validate that the id is a properly formatted outpoint for transfers/burns
-				if _, err := transaction.OutpointFromString(id.(string)); err != nil {
+				if _, err := transaction.OutpointFromString(id); err != nil {
 					return nil // Invalid outpoint format, not a valid BSV21 token
 				}
-				bsv21.Id = id.(string)
+				bsv21.Id = id
 			}
 		default:
 			return nil
